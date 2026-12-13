@@ -18,15 +18,25 @@ struct RecapView: View {
                 Spacer(minLength: 0)
                 Button("Export CSV…", systemImage: "square.and.arrow.up") { export() }
                     .disabled(report?.totals.observed ?? 0 <= 0)
+                    .help("Export recorded readings for the selected period. Requires at least one reading.")
             }.padding(20)
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    if let error = monitor.recapError { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
-                    if !monitor.savingHistory { Label("Recording paused", systemImage: "pause.circle").foregroundStyle(.secondary) }
+                    if let error = monitor.recapError {
+                        Label { Text(error) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
+                    }
+                    if !monitor.savingHistory {
+                        Label("Recording paused. Turn on “Save history on this Mac” to resume.", systemImage: "pause.circle")
+                            .font(.callout)
+                    }
                     if let recap = monitor.awayRecap { AwayRecapView(recap: recap, monitor: monitor) }
                     if let report {
-                        Text(report.summary).font(.title3).fixedSize(horizontal: false, vertical: true)
+                        if report.totals.observed >= 60 || monitor.savingHistory {
+                            Text(report.summary).font(.title3).fixedSize(horizontal: false, vertical: true)
+                        } else if report.totals.observed == 0 {
+                            Text("No history for this period").font(.title3)
+                        }
                         coverage(report)
                         if report.totals.observed > 0 {
                             metrics(report)
@@ -36,10 +46,12 @@ struct RecapView: View {
                             ranking(report)
                             busyPeriods(report)
                         }
-                    } else { ProgressView("Loading local history…") }
+                    } else if monitor.recapError == nil {
+                        ProgressView("Loading local history…").frame(maxWidth: .infinity).padding(.vertical, 24)
+                    }
                     Divider()
                     historyControls
-                }.padding(24).frame(maxWidth: 1000).frame(maxWidth: .infinity)
+                }.padding(24).frame(maxWidth: 1000, alignment: .leading).frame(maxWidth: .infinity)
             }
         }.background(Color(nsColor: .windowBackgroundColor))
             .onAppear { monitor.refreshRecaps() }
@@ -66,8 +78,11 @@ struct RecapView: View {
     }
     private func metric(_ title: String, _ value: String, help: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 5) { Text(title); ContextHelp(title: title, text: help) }.font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.weight(.semibold)).monospacedDigit()
+            HStack(spacing: 5) {
+                Text(title).accessibilityHidden(true)
+                ContextHelp(title: title, text: help)
+            }.font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title2.weight(.semibold)).monospacedDigit().accessibilityLabel("\(title): \(value)")
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     @ViewBuilder private func comparison(_ report: RecapReport) -> some View {
@@ -85,7 +100,7 @@ struct RecapView: View {
             }.font(.callout)
         } else {
             HStack {
-                Text("Building your comparison with \(period.comparisonLabel)").font(.callout).foregroundStyle(.secondary)
+                Text("Not enough history to compare with \(period.comparisonLabel)").font(.callout).foregroundStyle(.secondary)
                 ContextHelp(title: "Period comparison", text: "Comparisons appear after at least one minute is recorded in both periods. No past activity is inferred or backfilled.")
             }
         }
@@ -104,9 +119,13 @@ struct RecapView: View {
                 Picker("Rank by", selection: $sortCPU) { Text("CPU").tag(true); Text("Memory").tag(false) }
                     .labelsHidden().frame(width: 120).controlSize(.small)
             }
+            if ranked.isEmpty {
+                Text("Spare recorded system usage but didn’t identify any apps, projects, or agents in this period.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
             ForEach(Array(ranked.prefix(8))) { item in
                 HStack(spacing: 12) {
-                    Image(systemName: item.kind.symbol).foregroundStyle(.secondary).frame(width: 22)
+                    Image(systemName: item.kind.symbol).foregroundStyle(.secondary).frame(width: 22).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).font(.body.weight(.medium)).lineLimit(2)
                         Text("\(item.kind.label) · Seen for \(RecapFormat.duration(item.observed))").font(.caption).foregroundStyle(.secondary)
@@ -114,7 +133,7 @@ struct RecapView: View {
                     Spacer(minLength: 8)
                     Text(sortCPU ? RecapFormat.cpu(item.cpuSeconds / report.totals.observed) : DisplayFormat.memory(UInt64(item.memoryByteSeconds / report.totals.observed)))
                         .monospacedDigit().font(.body)
-                }.padding(.vertical, 3)
+                }.padding(.vertical, 3).accessibilityElement(children: .combine)
             }
         }
     }
