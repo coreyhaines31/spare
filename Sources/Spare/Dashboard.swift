@@ -53,8 +53,10 @@ struct Dashboard: View {
                     HStack(alignment: .top) {
                         Text(notice).font(PanelFont.body(12)).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
-                        Button { monitor.notice = nil } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }
-                            .buttonStyle(.plain).foregroundStyle(theme.sub).help("Dismiss message").accessibilityLabel("Dismiss message")
+                        Button { monitor.notice = nil } label: {
+                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                                .frame(width: 22, height: 22).contentShape(Rectangle())
+                        }.buttonStyle(.plain).foregroundStyle(theme.sub).help("Dismiss message").accessibilityLabel("Dismiss message")
                     }
                 }.padding(.horizontal, 14).padding(.vertical, 8)
             }
