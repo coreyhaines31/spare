@@ -159,11 +159,14 @@ struct AppHelpersSection: View {
                 }
                 if role.canEnd && confirming != process.identity {
                     Button("End…") { confirming = process.identity }.buttonStyle(.panelCompact)
+                        .accessibilityLabel("Review ending \(role.label(browser: browser)), PID \(process.identity.pid)")
                         .help("Review ending this \(role.label(browser: browser).lowercased()) process")
                 } else if let reason = role.lockedReason {
                     Button { explaining = explaining == process.identity ? nil : process.identity } label: {
                         Image(systemName: "lock").foregroundStyle(theme.sub)
-                    }.buttonStyle(.plain).help(reason).accessibilityLabel("Why this can’t be ended")
+                            .frame(width: 22, height: 22).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help(reason).accessibilityLabel("Why \(role.label(browser: browser)) can’t be ended")
+                        .accessibilityValue(explaining == process.identity ? "Expanded" : "Collapsed")
                 }
             }
             if explaining == process.identity, let reason = role.lockedReason {

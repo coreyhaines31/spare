@@ -15,6 +15,7 @@ struct ActivityView: View {
                         .foregroundStyle(theme.sub)
                     Spacer()
                     Button("Clear") { monitor.clearActivity() }.buttonStyle(.panelCompact).disabled(monitor.activity.isEmpty)
+                        .help("Clear recent activity without deleting saved recaps")
                 }.padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 6)
                 PanelNote("Observed changes, kept on this Mac until you quit Spare. Resource use alone doesn’t explain a slowdown.")
                     .padding(.bottom, 10)
@@ -48,6 +49,7 @@ struct ActivityView: View {
                                 Spacer()
                                 if let current = monitor.workloads.first(where: { $0.id == item.id }) {
                                     Button("View current") { select(current) }.buttonStyle(.panelCompact)
+                                        .accessibilityLabel("View current readings for \(current.name)")
                                 }
                             }
                         }

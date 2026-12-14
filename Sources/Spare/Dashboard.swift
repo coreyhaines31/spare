@@ -9,6 +9,7 @@ struct Dashboard: View {
     @State private var showingActivity = false
     @State private var showingHelp = false
     @State private var query = ""
+    @State private var searchFocus = 0
     @State private var sortCPU = false
     @State private var includeBackground = false
     @State private var filter = WorkloadFilter.all
@@ -52,8 +53,10 @@ struct Dashboard: View {
                     HStack(alignment: .top) {
                         Text(notice).font(PanelFont.body(12)).fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
-                        Button { monitor.notice = nil } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .bold)) }
-                            .buttonStyle(.plain).foregroundStyle(theme.sub).help("Dismiss message").accessibilityLabel("Dismiss message")
+                        Button { monitor.notice = nil } label: {
+                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
+                                .frame(width: 22, height: 22).contentShape(Rectangle())
+                        }.buttonStyle(.plain).foregroundStyle(theme.sub).help("Dismiss message").accessibilityLabel("Dismiss message")
                     }
                 }.padding(.horizontal, 14).padding(.vertical, 8)
             }
@@ -83,7 +86,7 @@ struct Dashboard: View {
                                  labels: [.init(0, "0"), .init(0.2, "2"), .init(0.4, "4"), .init(0.6, "6"), .init(0.8, "8"), .init(1, "10")],
                                  word: "LOAD", accessibilityLabel: "Load meter"),
                      value: (cpu ?? 0) / 100,
-                     accessibilityValue: cpu.map { "\(DisplayFormat.percent($0)) CPU" } ?? "Measuring")
+                     accessibilityValue: cpu.map { "\(DisplayFormat.percent($0)) CPU" } ?? (monitor.error == nil ? "Measuring" : "Unavailable"))
     }
     private var toolbarKeys: some View {
         Group {
@@ -124,7 +127,13 @@ struct Dashboard: View {
     }
     private var footer: some View {
         HStack(spacing: 6) {
-            StatusLight(monitor.error == nil ? .go : .caution, monitor.error == nil ? "Live · On this Mac only" : "Reconnecting…")
+            if monitor.error != nil {
+                StatusLight(.caution, monitor.samples.isEmpty ? "Retrying…" : "Last reading · Retrying…")
+            } else if monitor.ready {
+                StatusLight(.go, "Live · On this Mac only")
+            } else {
+                StatusLight(.off, "Measuring…").help("CPU usage needs two readings, a few seconds apart.")
+            }
             Spacer()
             Button("About these readings") { showingHelp = true }.buttonStyle(.plain)
                 .font(PanelFont.body(12)).foregroundStyle(theme.sub)
@@ -180,10 +189,16 @@ struct Dashboard: View {
     private var listControls: some View {
         VStack(spacing: 0) {
             // AppKit's search field, for its clear button and Esc to clear, as before the Brushed restyle.
-            NativeSearchField(text: $query, prompt: "Search apps, projects, or ports", focusesOnAppear: false).padding(.top, 10)
+            NativeSearchField(text: $query, prompt: "Search by name, folder, or port", shortcut: "⌘F",
+                              focusRequest: searchFocus, focusesOnAppear: false)
+                .help("Search the selected category. Press Esc to clear the search.")
+                .background {
+                    Button("Find") { searchFocus += 1 }.keyboardShortcut("f").hidden()
+                }
+                .padding(.top, 10)
             Tabs(WorkloadFilter.allCases.map { PanelChoice($0, $0.rawValue) }, selection: $filter)
                 .accessibilityLabel("Show")
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 Text("Using the most").font(PanelFont.condensed(10, .semibold)).tracking(2).textCase(.uppercase)
                     .foregroundStyle(theme.sub)
                 Spacer()
@@ -195,7 +210,8 @@ struct Dashboard: View {
     }
     private var workloadList: some View {
         VStack(spacing: 0) {
-            ForEach(visible) { workload in
+            let results = visible
+            ForEach(results) { workload in
                 WorkloadRow(workload: workload, sortCPU: sortCPU,
                             note: monitor.idleApps.first { $0.workload.id == workload.id }.map { IdleApps.describe($0.idle) }
                                 ?? workload.activity(in: monitor.agentActivity)?.label,
@@ -203,11 +219,22 @@ struct Dashboard: View {
                     path.append(workload)
                 }
             }
-            if visible.isEmpty {
-                VStack(spacing: 6) {
-                    Text(monitor.ready ? "No matching items" : "Finding your apps…").font(PanelFont.body(13, .semibold))
-                    if monitor.ready { Text("Try a different search or category.").font(PanelFont.body(12)).foregroundStyle(theme.sub) }
-                }.frame(maxWidth: .infinity).padding(.vertical, 32)
+            if results.isEmpty {
+                VStack(spacing: 8) {
+                    if monitor.error != nil {
+                        Text("Waiting for the next reading…")
+                    } else if !monitor.ready {
+                        Text("Finding your apps…")
+                    } else if query.contains(where: { !$0.isWhitespace }) {
+                        Text(filter == .all ? "No matches" : "No matches in \(filter.rawValue)")
+                        Button("Clear search") { query = "" }.buttonStyle(.panelCompact)
+                    } else if filter != .all {
+                        Text("No \(filter.rawValue.lowercased()) detected")
+                        Button("Show all categories") { filter = .all }.buttonStyle(.panelCompact)
+                    } else {
+                        Text("No items detected")
+                    }
+                }.font(PanelFont.body(13, .semibold)).frame(maxWidth: .infinity).padding(20)
             }
         }.padding(.top, 4)
     }
