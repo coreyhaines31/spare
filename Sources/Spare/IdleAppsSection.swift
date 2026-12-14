@@ -29,6 +29,8 @@ struct IdleAppsSection: View {
                         HStack(spacing: 8) {
                             Text(DisplayFormat.memory(app.workload.memory)).font(PanelFont.body(13)).monospacedDigit()
                             Button("Quit…") { confirming = [app.workload.id] }.buttonStyle(.panelCompact)
+                                .accessibilityLabel("Review quitting \(app.workload.name)")
+                                .help("Review before asking \(app.workload.name) to quit")
                         }
                     }
                 }

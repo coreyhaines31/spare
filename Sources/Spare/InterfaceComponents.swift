@@ -49,8 +49,12 @@ struct ResourceSummary: View {
                 HStack(alignment: .top, spacing: 8) {
                     Button { sortCPU = true } label: { cpuReading(sample) }
                         .buttonStyle(.plain).help("Sort the list by CPU")
+                        .accessibilityHint("Sorts the list by CPU usage")
+                        .accessibilityAddTraits(sortCPU ? .isSelected : [])
                     Button { sortCPU = false } label: { pressureReading(sample) }
                         .buttonStyle(.plain).help("Sort the list by memory")
+                        .accessibilityHint("Sorts the list by memory usage")
+                        .accessibilityAddTraits(sortCPU ? [] : .isSelected)
                 }.fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14).padding(.bottom, 12)
             }
@@ -70,7 +74,8 @@ struct ResourceSummary: View {
 
     private func cpuReading(_ sample: SystemSample) -> some View {
         let busy = sample.cpu > 85
-        return ReadingTile("CPU", value: monitor.ready ? "\(DisplayFormat.percent(sample.cpu)) in use" : "Measuring…") {
+        let pending = monitor.error == nil ? "Measuring…" : "Unavailable"
+        return ReadingTile("CPU", value: monitor.ready ? "\(DisplayFormat.percent(sample.cpu)) in use" : pending) {
             Tape(monitor.ready ? sample.cpu / 100 : 0, status: busy ? .caution : nil).accessibilityHidden(true)
             Text(monitor.ready ? cpuCaption(sample) : " ")
                 .lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
@@ -88,7 +93,7 @@ struct ResourceSummary: View {
     private func pressureReading(_ sample: SystemSample) -> some View {
         let state = monitor.error != nil ? MemoryPressure.unknown : sample.pressure
         return ReadingTile("Memory pressure") {
-            PressureBadge(pressure: state).frame(height: 17)
+            PressureBadge(pressure: state).frame(height: 24, alignment: .top)
             Text("\(DisplayFormat.memory(sample.memory)) of \(DisplayFormat.memory(sample.physical)) in use")
                 .lineLimit(1).minimumScaleFactor(0.8)
         }.contentShape(Rectangle())

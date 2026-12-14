@@ -27,7 +27,11 @@ struct StraysSection: View {
                     Row("\(stray.name) · \(stray.kind.label)", icon: SymbolTile(stray.kind.symbol), subtitle: stray.reason,
                         value: DisplayFormat.memory(stray.memory))
                         .subtitleLineLimit(2)
-                        .trailingAccessory { Button("Stop…") { confirming = [stray.root.identity] }.buttonStyle(.panelCompact) }
+                        .trailingAccessory {
+                            Button("Stop…") { confirming = [stray.root.identity] }.buttonStyle(.panelCompact)
+                                .accessibilityLabel("Review stopping \(stray.name), PID \(stray.root.identity.pid)")
+                                .help("Review stopping \(stray.name) and its child processes")
+                        }
                         .help("PID \(stray.root.identity.pid) · \(stray.tree.count) process\(stray.tree.count == 1 ? "" : "es")")
                 }
                 if strays.count > 1 {
